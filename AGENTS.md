@@ -360,24 +360,26 @@ The persistent-storage implementation is the reference pattern: `Project\Service
 - When you add a feature or change one that users can use, also update the REST API (`app/Http/Controllers/Api/`, with its OpenAPI attributes) and the MCP server (tools in `app/Mcp/Tools/`, registered in `app/Mcp/Servers/CoolifyServer.php`) in the same change. Agentic users must be able to use the feature immediately. If a feature cannot go into the API or MCP, give the reason in the PR description.
 - When adding remote shell commands, account for servers using non-root SSH users: commands pass through `parseCommandsByLineForSudo()`, so test pipelines, redirects, substitutions, and `sh -c`/`bash -c` scripts with the non-root sudo parser.
 
-## Go port (`laravel-go` branch)
+## Go port
 
-The `laravel-go` branch has a Go port of the PHP backend in `backend/`. PHP is the reference: Go must give the same answers, rows, jobs, and remote commands. Merges of `main` and `next` bring PHP changes to that branch, but nobody ports them to Go automatically. So check Go in the same task for each bug or security fix in PHP, and for each other change of backend behavior.
+`backend/` has a Go port of the PHP backend. It is on `next` and gets to `main` with the release of 4.8.0. PHP is the reference: Go must give the same answers, rows, jobs, and remote commands. A merge of a branch without `backend/` into `next` brings PHP changes, but nobody ports them to Go automatically. So check Go in the same task for each bug or security fix in PHP, and for each other change of backend behavior.
 
-1. Run `git fetch origin laravel-go`, then search the Go code without a checkout: `git grep -n '<text>' origin/laravel-go -- backend`. Search for the PHP function or class name (Go comments often name the PHP source), the remote command, the error text, the column, or the route. `git show origin/laravel-go:backend/README.md` tells where the code is ("Find the code").
+When the current checkout has `backend/`, search and fix Go there, in the same branch and pull request as PHP. Include uncommitted changes in the search. When it has no `backend/` (`main` before 4.8.0, and the patch branches of older versions), read Go on `origin/next` and follow the rules for that case in step 4.
+
+1. Search the Go code: `grep -rn '<text>' backend`, or without `backend/` in the checkout `git fetch origin next` and `git grep -n '<text>' origin/next -- backend`. Search for the PHP function or class name (Go comments often name the PHP source), the remote command, the error text, the column, or the route. `backend/README.md` tells where the code is ("Find the code").
 2. Read the Go code and decide if it has the same defect. A search without a result is no proof. Look also at the other callers: the API, the pages, the jobs, and MCP can have separate Go code.
-3. Compare with "Intended differences" in `backend/README.md` and with `docs/laravel-go-open-findings.md` on that branch. Go can already have the fix or a different rule on purpose.
-4. When Go has the defect, fix it in the checkout of `laravel-go` (`git worktree list` shows it), not in the PHP branch or its PR:
-   - Do not switch the branch of the current checkout. If `laravel-go` has no checkout, report the Go fix as open work.
-   - Other sessions can work in that checkout. Change and commit only your own files. The rules for commits and pushes stay the same: only when the user asks.
-   - Change only the Go part. Do not copy the PHP fix, its tests, or its change file, because the merge brings them.
+3. Compare with "Intended differences" in `backend/README.md` and with `docs/laravel-go-open-findings.md`. Go can already have the fix or a different rule on purpose.
+4. When Go has the defect, fix it:
+   - Without `backend/` in the checkout, do not add Go files to the PHP branch, and do not switch the branch of the checkout. The Go fix needs its own pull request to `next`. Report it as open work, unless the user asks you to make it.
+   - That pull request changes only the Go part. Do not copy the PHP fix, its tests, or its change file, because the merge of `main` into `next` brings them.
+   - Other sessions can work in the same checkout. Change and commit only your own files. The rules for commits and pushes stay the same: only when the user asks.
    - Add a Go regression test next to the code, and run only the affected package: `cd backend && go test ./internal/<package>/...`. Tests that need `TEST_DATABASE_URL` or `TEST_REDIS_URL` are skipped without them, so check that your test ran (`-v`). Ask the user before you run the `scripts/test-laravel-go*` comparisons.
    - Delete the row in "Intended differences" or in the open findings that the fix makes obsolete.
 5. Report the result in the final message, with the Go file: `same defect, fixed`, `same defect, open`, `not affected` (with the reason), or `not ported`. For an unreleased security fix, do not put details in public commits or PR descriptions.
 
-Skip this check for changes that Go does not have or that the merge brings completely: Blade and Livewire markup, copy, styling, service templates in `templates/compose`, documentation, CI, and tests.
+Skip this check for changes that Go does not have or shares with PHP: Blade and Livewire markup, copy, styling, service templates in `templates/compose`, documentation, CI, and tests.
 
-A change of the Compose parser needs the check always. Go reads the same fixtures in `tests/Fixtures/parser/` (`backend/internal/compose/reference_test.go`), so a changed expected file fails there after the merge until Go has the change. A new fixture case runs in Go only when you also add it to the case list of that file.
+A change of the Compose parser needs the check always. Go reads the same fixtures in `tests/Fixtures/parser/` (`backend/internal/compose/reference_test.go`), so a changed expected file fails there until Go has the change. A new fixture case runs in Go only when you also add it to the case list of that file.
 
 ## Git Workflow
 
